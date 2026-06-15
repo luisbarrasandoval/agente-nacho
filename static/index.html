@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agente Nacho</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --text-secondary: #8b949e;
+    --accent: #58a6ff;
+    --success: #3fb950;
+    --warning: #d2991d;
+    --error: #f85149;
+    --radius: 8px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  header button {
+    background: var(--border);
+    color: var(--text);
+    border: none;
+    padding: 6px 14px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 13px;
+  }
+  header button:hover { background: #484f58; }
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .message {
+    max-width: 85%;
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    line-height: 1.5;
+    animation: fadeIn 0.2s ease-out;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .message.user {
+    align-self: flex-end;
+    background: #1f6feb;
+    color: #fff;
+  }
+  .message.assistant {
+    align-self: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .message.assistant h1, .message.assistant h2, .message.assistant h3 { margin: 8px 0 4px; font-size: 1em; }
+  .message.assistant p { margin: 4px 0; }
+  .message.assistant a { color: var(--accent); }
+  .message.assistant code {
+    background: #1a1f2b;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
+  .message.assistant pre {
+    background: #1a1f2b;
+    padding: 12px;
+    border-radius: var(--radius);
+    overflow-x: auto;
+    margin: 8px 0;
+  }
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 13px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    align-self: flex-start;
+    animation: fadeIn 0.2s ease-out;
+  }
+  .status-badge.error { border-color: var(--error); color: var(--error); }
+  .status-badge.success { border-color: var(--success); color: var(--success); }
+  #input-area {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #input-area .row {
+    display: flex;
+    gap: 8px;
+  }
+  #input-area input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    outline: none;
+  }
+  #input-area input:focus { border-color: var(--accent); }
+  #input-area input::placeholder { color: var(--text-secondary); }
+  #input-area button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  #input-area button:hover { background: #4090e0; }
+  #input-area button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .source-line {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 2px 0;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 Agente Nacho</h1>
+  <button onclick="clearChat()">+ Nuevo Chat</button>
+</header>
+<div id="messages"></div>
+<div id="input-area">
+  <div class="row">
+    <input type="text" id="topic" placeholder="¿Sobre qué tema quieres escribir?" />
+    <input type="text" id="requirements" placeholder="Requisitos (tono, extensión...)" />
+    <button id="send-btn" onclick="sendMessage()">Enviar ➤</button>
+  </div>
+</div>
+<script>
+  const messages = document.getElementById('messages');
+  const topicInput = document.getElementById('topic');
+  const reqInput = document.getElementById('requirements');
+  const sendBtn = document.getElementById('send-btn');
+
+  function renderMarkdown(text) {
+    if (!text) return '';
+    let html = text
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+      .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/`(.+?)`/g, '<code>$1</code>')
+      .replace(/\[(.+?)\]\((.+?)\)/g, (_, text, url) => {
+        const safe = /^https?:/.test(url) ? url : '#';
+        return `<a href="${safe}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+      })
+      .replace(/\n\n/g, '</p><p>')
+      .replace(/\n/g, '<br>');
+    return '<p>' + html + '</p>';
+  }
+
+  function addMessage(content, role) {
+    const div = document.createElement('div');
+    div.className = 'message ' + role;
+    if (role === 'assistant') {
+      div.innerHTML = renderMarkdown(content);
+    } else {
+      div.textContent = content;
+    }
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+    return div;
+  }
+
+  function addStatus(text, cls) {
+    const badge = document.createElement('span');
+    badge.className = 'status-badge ' + (cls || '');
+    badge.textContent = text;
+    messages.appendChild(badge);
+    messages.scrollTop = messages.scrollHeight;
+    return badge;
+  }
+
+  function clearChat() {
+    messages.innerHTML = '';
+  }
+
+  async function sendMessage() {
+    const topic = topicInput.value.trim();
+    const requirements = reqInput.value.trim();
+
+    if (!topic) return;
+
+    sendBtn.disabled = true;
+    addMessage(`Tema: ${topic}${requirements ? ' | ' + requirements : ''}`, 'user');
+
+    try {
+      const response = await fetch('/chat/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, requirements }),
+      });
+
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let currentDraftDiv = null;
+      let draftContent = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6);
+          if (data === '[DONE]') continue;
+
+          try {
+            const event = JSON.parse(data);
+            switch (event.type) {
+              case 'status':
+                addStatus(event.data);
+                break;
+              case 'source':
+                addStatus(`📎 ${event.data.title || event.data.url}`, '');
+                break;
+              case 'partial':
+                draftContent += event.data;
+                if (!currentDraftDiv) {
+                  currentDraftDiv = addMessage('', 'assistant');
+                }
+                currentDraftDiv.innerHTML = renderMarkdown(draftContent);
+                messages.scrollTop = messages.scrollHeight;
+                break;
+              case 'final':
+                if (currentDraftDiv) {
+                  currentDraftDiv.innerHTML = renderMarkdown(event.data);
+                } else {
+                  addMessage(event.data, 'assistant');
+                }
+                addStatus('✅ Completado', 'success');
+                break;
+              case 'error':
+                addStatus('❌ Error: ' + event.data, 'error');
+                break;
+            }
+          } catch (e) {
+            // Skip malformed JSON
+          }
+        }
+      }
+    } catch (error) {
+      addStatus('❌ Error de conexión: ' + error.message, 'error');
+    } finally {
+      sendBtn.disabled = false;
+    }
+  }
+
+  topicInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      reqInput.focus();
+    }
+  });
+  reqInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+
+  topicInput.focus();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+.article-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr 60px;
+  gap: var(--space-4);
+  max-width: 1220px;
+  margin: 0 auto;
+}
+
+@media (max-width: 1200px) {
+  .article-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.article-page {
+  padding-bottom: var(--space-8);
+}

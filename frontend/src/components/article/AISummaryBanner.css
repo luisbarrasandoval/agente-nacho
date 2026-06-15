@@ -1,0 +1,32 @@
+.ai-summary-banner {
+  background: var(--color-accent-light);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  margin: var(--space-3) auto;
+  max-width: 820px;
+}
+
+.ai-summary-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-1);
+}
+
+.ai-summary-icon {
+  font-size: 1.25rem;
+}
+
+.ai-summary-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.ai-summary-text {
+  font-size: var(--text-base);
+  color: var(--color-text);
+  line-height: 1.6;
+  font-style: italic;
+}
